@@ -17,28 +17,32 @@ input,select,textarea{width:100%;margin-bottom:8px}
 button{cursor:pointer;margin:0 4px 6px 0}
 .go{background:var(--main);color:var(--on);border:0;font-weight:700}
 .on{background:var(--hi)}
-.own{color:#c62828;font-weight:700}.alarm{color:#c62828;font-weight:700;white-space:pre-line;margin:0}li{margin-bottom:8px}table{width:100%;border-collapse:collapse;margin-bottom:10px}th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}ul{padding-left:18px}
+.own{color:#c62828;font-weight:700}.alarm{color:#c62828;font-weight:700;white-space:pre-line;margin:0}#tip{white-space:pre-line}li{margin-bottom:8px}table{width:100%;border-collapse:collapse;margin-bottom:10px}th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}ul{padding-left:18px}
 #result li{font-size:1.15rem;font-weight:700}
 </style>
 </head>
 <body>
 <main>
 <h1>分組活動分帳</h1>
+<p>適用：班費收支、出遊或校外教學旅費、社團與營隊活動、分組專題材料費、聚餐分攤等各項收支分帳。</p>
 <p id="total"></p>
 <section>
 <h2>成員</h2>
+<p>請輸入各組成員名單；若無分組，請直接輸入名單；亦可直接複製貼上。</p>
 <textarea id="names" rows="3" placeholder="第1組：小明、小華、小美&#10;第2組：阿強、阿珍"></textarea>
 <button class="go" id="addNames">加入成員</button>
 <div id="members"></div><p id="warn" role="alert"></p>
 </section>
 <section>
 <h2>先收公款</h2>
-<label>公款模式：每人預繳金額（0 或空白＝不使用）<input id="pre" type="number" inputmode="numeric" min="0" step="1"></label>
+<p>若無先收公款，則填 0 或空白。</p>
+<label>收款方式<select id="type"><option value="each">每人預繳</option><option value="lump">整筆入帳</option></select></label>
+<label>金額（每人預繳金額，或整筆公款總額）<input id="pre" type="number" inputmode="numeric" min="0" step="1"></label>
 <label>總收款人（公款模式時即總務）<select id="hub"></select></label>
 <p id="warnTop" class="alarm" role="alert"></p>
-<h2>全班公款總覽</h2><table><tbody id="all"></tbody></table>
+<div id="allBox"><h2>全班公款總覽</h2><table><tbody id="all"></tbody></table></div>
 </section>
-<section>
+<section id="advBox">
 <h2>各組週轉金</h2>
 <p>需先在成員欄用「第1組：姓名」分組。領款不用記成消費；該組花費的「誰先付的」請選該組週轉金。</p>
 <table><thead><tr><th>組別／代表</th><th>領取</th><th>已支出</th><th>剩餘</th></tr></thead><tbody id="adv"></tbody></table>
@@ -60,7 +64,7 @@ button{cursor:pointer;margin:0 4px 6px 0}
 <select id="mode"><option value="rotate">零頭輪流分攤</option><option value="payer">零頭由付款人吸收</option></select>
 <table><thead><tr><th>成員</th><th>實付</th><th>應付</th><th>差額</th></tr></thead><tbody id="detail"></tbody></table>
 <p>差額＝實付−應付。正數應收回，負數要付出。</p>
-<ul id="result"></ul>
+<p id="tip"></p><ul id="result"></ul>
 <button class="go" id="copy">複製到 LINE</button>
 <textarea id="out" rows="6" readonly hidden></textarea>
 </section>
@@ -101,7 +105,7 @@ function sure(btn){
   return false;
 }
 function warnings(){
-  const w=[], got=(S.pre||0)*S.members.length, total=S.bills.reduce((t,b)=>t+b.amt,0);
+  const w=[], got=fundIn(), total=S.bills.reduce((t,b)=>t+b.amt,0);
   let lent=0;
   groupNames().forEach(g=>{
     const amt=((S.adv||{})[g]||{}).amt||0, spent=S.bills.reduce((t,b)=>t+(b.payer===PRE+g?b.amt:0),0);
@@ -117,7 +121,7 @@ function avail(p){
   const bills=S.bills.filter(x=>x!==editing), spent=k=>bills.reduce((t,x)=>t+(x.payer===k?x.amt:0),0);
   const adv=g=>((S.adv||{})[g]||{}).amt||0;
   const left=p==='公款'
-    ?(S.pre||0)*S.members.length-spent('公款')-groupNames().reduce((t,g)=>t+Math.max(adv(g),spent(PRE+g)),0)
+    ?fundIn()-spent('公款')-groupNames().reduce((t,g)=>t+Math.max(adv(g),spent(PRE+g)),0)
     :adv(p.slice(PRE.length))-spent(p);
   return Math.max(0,left);
 }
@@ -134,43 +138,61 @@ function limit(){
 }
 const total=list=>list.reduce((t,b)=>t+b.amt,0);
 function overview(){
-  const got=(S.pre||0)*S.members.length, amt=g=>((S.adv||{})[g]||{}).amt||0;
+  const got=fundIn(), amt=g=>((S.adv||{})[g]||{}).amt||0;
   const direct=total(S.bills.filter(b=>b.payer==='公款')), team=total(S.bills.filter(b=>b.payer.startsWith(PRE)));
   const own=total(S.bills.filter(b=>!isFund(b.payer)));
   const lent=groupNames().reduce((t,g)=>t+amt(g),0), hand=got-direct-lent;
-  $('all').replaceChildren(...[['公款應收總額',got],['已撥各組週轉金',lent],['各組週轉金已支出',team],['全班公款已支出',direct],
+  $('all').replaceChildren(...[['公款總額',got],['已撥各組週轉金',lent],['各組週轉金已支出',team],['全班公款已支出',direct],
     ['公款尚未花掉（含各組手上）',got-team-direct],['總務手上可用',hand],['個人代墊（結算時退還）',own],[got-direct-team-own<0?'扣除代墊後：透支':'扣除代墊後：實際餘額',Math.abs(got-direct-team-own)]].map(([k,v])=>{
     const tr=document.createElement('tr');tr.append(el('td',k),el('td','$'+v));return tr;
   }));
 }
 const tag=n=>n===S.hub?n+'（總務）':n;
 const lent0=()=>groupNames().reduce((t,g)=>t+(((S.adv||{})[g]||{}).amt||0),0);
+function tip(net){
+  const list=Object.entries(net).filter(x=>x[1]);
+  if(!list.length)return '';
+  const owe=list.filter(x=>x[1]<0).map(x=>-x[1]), get=list.filter(x=>x[1]>0).map(x=>x[1]);
+  let direct=0;
+  while(owe.length&&get.length){
+    owe.sort((a,b)=>b-a);get.sort((a,b)=>b-a);
+    const v=Math.min(owe[0],get[0]);direct++;owe[0]-=v;get[0]-=v;
+    if(!owe[0])owe.shift();if(!get[0])get.shift();
+  }
+  const best=[...list].sort((a,b)=>b[1]-a[1])[0][0], viaHub=list.length-1;
+  const h=S.members.some(m=>m.name===S.hub)?S.hub:'';
+  const now=h?list.filter(x=>x[0]!==h).length:direct;
+  return `轉帳次數：目前 ${now} 筆\n直接互轉 ${direct} 筆／指定 ${best} 收款 ${viaHub} 筆\n💡 建議：`
+    +(viaHub===direct?`指定 ${best} 為總收款人（筆數一樣少，其他人只需往來一次）`:`直接互轉（少 ${viaHub-direct} 筆）`);
+}
+const isLump=()=>S.type==='lump', fundIn=()=>isLump()?(S.pre||0):(S.pre||0)*S.members.length;
 function settle(){
   const net={};S.members.forEach(m=>net[m.name]=0);
   let turn=0;
-  const pre=S.pre||0;S.members.forEach(m=>net[m.name]=pre);
+  const pre=S.pre||0;S.members.forEach(m=>net[m.name]=isLump()?0:pre);
   S.bills.forEach(b=>{
     const n=b.who.length, base=Math.floor(b.amt/n), r=b.amt%n;
     if(!isFund(b.payer))net[b.payer]+=b.amt;
-    b.who.forEach(x=>net[x]-=base);
-    if(S.mode==='payer'&&!isFund(b.payer)) net[b.payer]-=r;
+    if(!isLump())b.who.forEach(x=>net[x]-=base);
+    if(isLump()){}
+    else if(S.mode==='payer'&&!isFund(b.payer)) net[b.payer]-=r;
     else{for(let i=0;i<r;i++)net[b.who[(turn+i)%n]]-=1;turn+=r}
   });
   $('detail').replaceChildren(...[...S.members.map(m=>{
-    const paid=pre+S.bills.reduce((a,b)=>a+(b.payer===m.name?b.amt:0),0);
+    const paid=(isLump()?0:pre)+S.bills.reduce((a,b)=>a+(b.payer===m.name?b.amt:0),0);
     return [tag(m.name),paid,paid-net[m.name],net[m.name]>0?'+'+net[m.name]:net[m.name]];
-  }),['合計',...(()=>{const d=S.members.reduce((a,m)=>a+net[m.name],0),t=S.bills.reduce((a,b)=>a+b.amt,0);return [t+d,t,d]})()]].map(row=>{
+  }),['合計',...(()=>{const d=S.members.reduce((a,m)=>a+net[m.name],0),t=S.bills.reduce((a,b)=>a+b.amt,0);return isLump()?[d,0,d]:[t+d,t,d]})()]].map(row=>{
     const tr=document.createElement('tr');tr.append(...row.map(v=>el('td',v)));return tr;
   }));
   const fund=S.bills.reduce((a,b)=>a+(isFund(b.payer)?b.amt:0),0);
   if(pre){
-    const left=pre*S.members.length-fund;
-    const all=total(S.bills), viaTeam=total(S.bills.filter(b=>b.payer.startsWith(PRE))), got=pre*S.members.length, net2=got-all;
+    const left=fundIn()-fund;
+    const all=total(S.bills), viaTeam=total(S.bills.filter(b=>b.payer.startsWith(PRE))), got=fundIn(), net2=got-all;
     const own=all-fund, repay=Math.min(own,Math.max(0,got-fund));
     return [`公款收 $${got}`,`公款＋週轉金已支出 $${fund}（公款 $${fund-viaTeam}、週轉金 $${viaTeam}）`,
       `尚未花掉的公款 $${got-fund}（含各組手上現金）`,
       ...(own?[`個人代墊 $${own}，其中 $${repay} 可用剩餘公款歸還`]:[]),
-      net2<0?`⚠️ 實際只缺 $${-net2}，需向大家補收（總支出 $${all}）`:`還清代墊後餘額 $${net2}`,
+      net2<0?`⚠️ 實際只缺 $${-net2}，${isLump()?'需另行補足':'需向大家補收'}（總支出 $${all}）`:`還清代墊後餘額 $${net2}`,
 ...(left<0?['公款不足，請先向大家補收或由總務代墊']:[]),
       ...(()=>{
         const isM=n=>S.members.some(x=>x.name===n), boss=isM(S.hub)?'總務'+S.hub:'總務', held={}, lines=[];
@@ -195,6 +217,7 @@ function settle(){
   }
   if(fund)return ['有公款支付的消費，請輸入每人預繳金額'];
   const list=Object.entries(net), owe=list.filter(x=>x[1]<0), get=list.filter(x=>x[1]>0), out=[];
+  $('tip').textContent=pre?'':tip(net);
   if(S.members.some(m=>m.name===S.hub)){
     const h=S.hub;
     return [...owe.filter(x=>x[0]!==h).map(x=>`${x[0]} 給 ${h} $${-x[1]}`),
@@ -257,8 +280,9 @@ function render(){
   $('mode').value=S.mode;
   $('hub').replaceChildren(new Option('不指定（直接互轉）',''),...S.members.map(m=>new Option(m.name,m.name)));
   $('hub').value=S.members.some(m=>m.name===S.hub)?S.hub:'';
-  $('pre').value=S.pre||'';
+  $('pre').value=S.pre||'';$('type').value=S.type||'each';
   advances();
+  $('allBox').hidden=$('advBox').hidden=!S.pre;
   limit();
   warnings();
   const res=settle();
@@ -290,6 +314,7 @@ $('hub').onchange=e=>{S.hub=e.target.value;render()};
 $('pre').onchange=e=>{S.pre=Math.max(0,Math.floor(Number(e.target.value)||0));render()};
 $('amt').oninput=limit;
 $('payer').onchange=()=>{blocked='';limit()};
+$('type').onchange=e=>{S.type=e.target.value;render()};
 $('copy').onclick=async()=>{
   const text=['【分組活動分帳】',$('total').textContent,...settle()].join('\n');
   try{await navigator.clipboard.writeText(text);$('copy').textContent='已複製'}
