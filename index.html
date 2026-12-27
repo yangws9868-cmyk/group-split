@@ -178,16 +178,19 @@ function settle(){
         groupNames().forEach(g=>{const a=(S.adv||{})[g]||{}, left=(a.amt||0)-total(S.bills.filter(b=>b.payer===PRE+g));
           if(isM(a.rep))held[a.rep]=(held[a.rep]||0)+left;
           else if(left){loose+=left;lines.push(`${g}代表繳回週轉金 $${left}`)}});
-        let inn=0,out=0;
+        let inn=0,out=0;const paid=[];
         S.members.forEach(m=>{
           const h=held[m.name]||0, v=net[m.name]-h, me=m.name===S.hub;
           const why=h?`（${net[m.name]>=0?'應退':'應補'} $${Math.abs(net[m.name])}，手上週轉金 $${h}）`:'';
-          if(v>0){out+=v;lines.push(me?`${tag(m.name)}本人從公款自留 $${v}${why}`:`${boss} 退 ${m.name} $${v}${why}`)}
-          else if(v<0){inn-=v;lines.push(me?`${tag(m.name)}本人放入公款 $${-v}${why}`:`${m.name} 交 $${-v} 給${boss}${why}`)}
+          if(v>0){out+=v;if(!me)paid.push(`−退款給 ${m.name} $${v}`);
+            if(h){lines.push(`${tag(m.name)} 原應收付：${net[m.name]>=0?'退':'補'} $${Math.abs(net[m.name])}，手上週轉金：$${h}，實際收付：${me?'本人從公款自留':boss+'付'} $${v}`);if(me)paid.push(`−本人自留 $${v}`);return}
+            if(me)paid.push(`−本人自留 $${v}`);lines.push(me?`${tag(m.name)}本人從公款自留 $${v}${why}`:`${boss} 退 ${m.name} $${v}${why}`)}
+          else if(v<0){inn-=v;
+            if(h){lines.push(`${tag(m.name)} 原應收付：${net[m.name]>=0?'退':'補'} $${Math.abs(net[m.name])}，手上週轉金：$${h}，實際收付：${me?'本人放入公款':'交給'+boss} $${-v}`);return}lines.push(me?`${tag(m.name)}本人放入公款 $${-v}${why}`:`${m.name} 交 $${-v} 給${boss}${why}`)}
           else lines.push(`${tag(m.name)} 不用收付${why}`);
         });
         const hand=got-lent0()-(fund-viaTeam);
-        return [...lines,`【總務現金】目前手上 $${hand}`,`＋收入 $${inn+loose}（含繳回週轉金及補款）`,`−支出 $${out}`,`全部收付完成後，公款餘額 $${hand+inn+loose-out}`];
+        return [...lines,`【總務現金】目前手上 $${hand}`,`＋收入 $${inn+loose}（含繳回週轉金及補款）`,...paid,`全部收付完成後，公款餘額 $${hand+inn+loose-out}`];
       })()];
   }
   if(fund)return ['有公款支付的消費，請輸入每人預繳金額'];
