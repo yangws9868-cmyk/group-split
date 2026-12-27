@@ -34,6 +34,7 @@ button{cursor:pointer;margin:0 4px 6px 0}
 <section>
 <h2>先收公款</h2>
 <label>公款模式：每人預繳金額（0 或空白＝不使用）<input id="pre" type="number" inputmode="numeric" min="0" step="1"></label>
+<label>總收款人（公款模式時即總務）<select id="hub"></select></label>
 <p id="warnTop" class="alarm" role="alert"></p>
 <h2>全班公款總覽</h2><table><tbody id="all"></tbody></table>
 </section>
@@ -57,7 +58,6 @@ button{cursor:pointer;margin:0 4px 6px 0}
 <section>
 <h2>怎麼結清</h2>
 <select id="mode"><option value="rotate">零頭輪流分攤</option><option value="payer">零頭由付款人吸收</option></select>
-<label>總收款人（公款模式時即總務）<select id="hub"></select></label>
 <table><thead><tr><th>成員</th><th>實付</th><th>應付</th><th>差額</th></tr></thead><tbody id="detail"></tbody></table>
 <p>差額＝實付−應付。正數應收回，負數要付出。</p>
 <ul id="result"></ul>
