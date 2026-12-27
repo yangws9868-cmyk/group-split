@@ -80,6 +80,7 @@ const $=id=>document.getElementById(id), KEY='groupSplit';
 const blank=()=>({members:[],bills:[],mode:'rotate'});
 let S=blank(), picked=new Set(), editing=null;
 try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+if(S.demo)S=blank();
 
 function el(tag,text,fn,cls){const e=document.createElement(tag);e.textContent=text;if(fn)e.onclick=()=>fn(e);if(cls)e.className=cls;return e}
 
@@ -240,9 +241,9 @@ function settle(){
 }
 
 function render(){
-  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  try{if(!S.demo)localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   const sum=S.bills.reduce((a,b)=>a+b.amt,0);
-  $('total').textContent=!S.members.length?'尚未輸入資料。想先試用，可按最下方「載入範例」。':(S.demo?'【範例資料】按最下方「清空全部」即可開始記帳。\n':'')+`目前成員 ${S.members.length} 人，已記帳支出 $${sum}`;
+  $('total').textContent=!S.members.length?'尚未輸入資料。想先試用，可按最下方「載入範例」。':(S.demo?'【範例資料】不會保存。要開始記帳，請先按最下方「清空全部」。\n':'')+`目前成員 ${S.members.length} 人，已記帳支出 $${sum}`;
   $('members').replaceChildren(...S.members.map(m=>el('button',`${tag(m.name)}${m.group?'（'+m.group+'）':''} ✕`,()=>{
     if(S.bills.some(b=>b.payer===m.name||b.who.includes(m.name)))return $('warn').textContent='這位成員已有消費紀錄，請先修改或刪除該筆。';
     S.members=S.members.filter(x=>x!==m);picked.delete(m.name);render();
@@ -298,6 +299,7 @@ function render(){
 function reset(){blocked='';$('limit').textContent='';editing=null;picked=new Set();$('item').value=$('amt').value=''}
 
 $('addNames').onclick=()=>{
+  if($('names').value.trim())delete S.demo;
   $('names').value.split('\n').forEach(line=>{
     const p=line.split(/[:：]/), group=p.length>1?p.shift().trim():'';
     p.join('').split(/[、,，\s]+/).filter(Boolean).forEach(name=>{
@@ -311,6 +313,7 @@ $('save').onclick=()=>{
   if(!item||!Number.isInteger(amt)||amt<1||!$('payer').value||!picked.size){$('msg').textContent='請填項目、整數金額，並選付款人與分攤人。';return}
   const b={item,amt,payer:$('payer').value,who:S.members.map(m=>m.name).filter(n=>picked.has(n))};
   if(isFund(b.payer)&&amt>avail(b.payer)){limit();return}
+  delete S.demo;
   if(editing)S.bills[S.bills.indexOf(editing)]=b;else S.bills.push(b);
   $('msg').textContent='';reset();render();
 };
