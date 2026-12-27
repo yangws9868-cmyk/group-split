@@ -19,22 +19,27 @@ button{cursor:pointer;margin:0 4px 6px 0}
 .on{background:var(--hi)}
 .own{color:#c62828;font-weight:700}.alarm{color:#c62828;font-weight:700;white-space:pre-line;margin:0}#tip{white-space:pre-line}li{margin-bottom:8px}table{width:100%;border-collapse:collapse;margin-bottom:10px}th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}ul{padding-left:18px}
 #result li{font-size:1.15rem;font-weight:700}
+h1{background:linear-gradient(90deg,#d81b60,#f4511e);color:#fff;text-align:center;font-size:2.1rem;border-radius:12px;padding:14px}
+h2{font-size:1.45rem;font-weight:800}
+.c1{color:#1565c0}.c2{color:#c2410c}.c3{color:#00796b}.c4{color:#7b1fa2}.c5{color:#ad1457}.c6{color:#2e7d32}
+@media(prefers-color-scheme:dark){.c1{color:#7ab8ff}.c2{color:#ffab70}.c3{color:#5fd0b0}.c4{color:#d59bf6}.c5{color:#ff8fb8}.c6{color:#8fd694}}
 </style>
 </head>
 <body>
 <main>
 <h1>分組活動分帳</h1>
 <p>適用：班費收支、出遊或校外教學旅費、社團與營隊活動、分組專題材料費、聚餐分攤等各項收支分帳。</p>
-<p id="total"></p>
+<section><label><b>項目</b>（請填入系別(科別)、班級班費收支或本次活動(或項目)名稱）<input id="proj" placeholder="例如：宜蘭雙日遊"></label><small>其他例子：資管科二甲班費收支、校慶園遊會、社團迎新、畢業旅行、專題材料費、謝師宴聚餐</small></section>
+<p id="total" style="white-space:pre-line"></p>
 <section>
-<h2>成員</h2>
+<h2 class="c1">成員</h2>
 <p>請輸入各組成員名單；若無分組，請直接輸入名單；亦可直接複製貼上。</p>
 <textarea id="names" rows="3" placeholder="第1組：小明、小華、小美&#10;第2組：阿強、阿珍"></textarea>
 <button class="go" id="addNames">加入成員</button>
 <div id="members"></div><p id="warn" role="alert"></p>
 </section>
 <section>
-<h2>先收公款</h2>
+<h2 class="c2">先收公款</h2>
 <p>若無先收公款，則填 0 或空白。</p>
 <label>收款方式<select id="type"><option value="each">每人預繳</option><option value="lump">整筆入帳</option></select></label>
 <label>金額（每人預繳金額，或整筆公款總額）<input id="pre" type="number" inputmode="numeric" min="0" step="1"></label>
@@ -43,12 +48,12 @@ button{cursor:pointer;margin:0 4px 6px 0}
 <div id="allBox"><h2>全班公款總覽</h2><table><tbody id="all"></tbody></table></div>
 </section>
 <section id="advBox">
-<h2>各組週轉金</h2>
+<h2 class="c3">各組週轉金</h2>
 <p>需先在成員欄用「第1組：姓名」分組。領款不用記成消費；該組花費的「誰先付的」請選該組週轉金。</p>
 <table><thead><tr><th>組別／代表</th><th>領取</th><th>已支出</th><th>剩餘</th></tr></thead><tbody id="adv"></tbody></table>
 </section>
 <section>
-<h2 id="formTitle">記一筆消費</h2>
+<h2 id="formTitle" class="c4">記一筆消費</h2>
 <input id="item" placeholder="項目，例如：海報材料">
 <input id="amt" type="number" inputmode="numeric" min="1" step="1" placeholder="金額（元）">
 <label>誰先付的<select id="payer"></select></label>
@@ -58,9 +63,9 @@ button{cursor:pointer;margin:0 4px 6px 0}
 <button class="go" id="save">儲存這筆</button>
 <p id="limit" class="alarm" role="alert"></p><p id="msg" role="alert"></p><p id="warnForm" class="alarm" role="alert"></p>
 </section>
-<section><h2>消費明細</h2><div id="list"></div></section>
+<section><h2 class="c5">消費明細</h2><div id="list"></div></section>
 <section>
-<h2>怎麼結清</h2>
+<h2 class="c6">怎麼結清</h2>
 <select id="mode"><option value="rotate">零頭輪流分攤</option><option value="payer">零頭由付款人吸收</option></select>
 <table><thead><tr><th>成員</th><th>實付</th><th>應付</th><th>差額</th></tr></thead><tbody id="detail"></tbody></table>
 <p>差額＝實付−應付。正數應收回，負數要付出。</p>
@@ -237,7 +242,7 @@ function settle(){
 function render(){
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   const sum=S.bills.reduce((a,b)=>a+b.amt,0);
-  $('total').textContent=`${S.members.length} 人，總花費 $${sum}`;
+  $('total').textContent=!S.members.length?'尚未輸入資料。想先試用，可按最下方「載入範例」。':(S.demo?'【範例資料】按最下方「清空全部」即可開始記帳。\n':'')+`目前成員 ${S.members.length} 人，已記帳支出 $${sum}`;
   $('members').replaceChildren(...S.members.map(m=>el('button',`${tag(m.name)}${m.group?'（'+m.group+'）':''} ✕`,()=>{
     if(S.bills.some(b=>b.payer===m.name||b.who.includes(m.name)))return $('warn').textContent='這位成員已有消費紀錄，請先修改或刪除該筆。';
     S.members=S.members.filter(x=>x!==m);picked.delete(m.name);render();
@@ -280,7 +285,7 @@ function render(){
   $('mode').value=S.mode;
   $('hub').replaceChildren(new Option('不指定（直接互轉）',''),...S.members.map(m=>new Option(m.name,m.name)));
   $('hub').value=S.members.some(m=>m.name===S.hub)?S.hub:'';
-  $('pre').value=S.pre||'';$('type').value=S.type||'each';
+  $('pre').value=S.pre||'';$('proj').value=S.title||'';$('type').value=S.type||'each';
   advances();
   $('allBox').hidden=$('advBox').hidden=!S.pre;
   limit();
@@ -315,15 +320,16 @@ $('pre').onchange=e=>{S.pre=Math.max(0,Math.floor(Number(e.target.value)||0));re
 $('amt').oninput=limit;
 $('payer').onchange=()=>{blocked='';limit()};
 $('type').onchange=e=>{S.type=e.target.value;render()};
+$('proj').onchange=e=>{S.title=e.target.value.trim();render()};
 $('copy').onclick=async()=>{
-  const text=['【分組活動分帳】',$('total').textContent,...settle()].join('\n');
+  const text=[`【${S.title||'分組活動分帳'}】`,$('total').textContent,...settle()].join('\n');
   try{await navigator.clipboard.writeText(text);$('copy').textContent='已複製'}
   catch(e){$('out').hidden=false;$('out').value=text;$('out').select()}
   setTimeout(()=>$('copy').textContent='複製到 LINE',2000);
 };
 $('demo').onclick=e=>{
   if(S.members.length&&!sure(e.target))return;
-  S={mode:'rotate',members:[['小明','第1組'],['小華','第1組'],['小美','第1組'],['阿強','第2組'],['阿珍','第2組']].map(([name,group])=>({name,group})),
+  S={demo:true,mode:'rotate',members:[['小明','第1組'],['小華','第1組'],['小美','第1組'],['阿強','第2組'],['阿珍','第2組']].map(([name,group])=>({name,group})),
     bills:[{item:'海報材料',amt:100,payer:'小明',who:['小明','小華','小美']},{item:'飲料',amt:250,payer:'阿強',who:['小明','小華','小美','阿強','阿珍']}]};
   reset();render();
 };
