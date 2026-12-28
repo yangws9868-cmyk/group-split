@@ -24,6 +24,7 @@ h2{font-size:1.45rem;font-weight:800}
 .c1{color:#1565c0}.c2{color:#c2410c}.c3{color:#00796b}.c4{color:#7b1fa2}.c5{color:#ad1457}.c6{color:#2e7d32}
 @media(prefers-color-scheme:dark){.c1{color:#7ab8ff}.c2{color:#ffab70}.c3{color:#5fd0b0}.c4{color:#d59bf6}.c5{color:#ff8fb8}.c6{color:#8fd694}}
 .note{background:#fff3c4;color:#4a2f00;border-left:6px solid #e65100;border-radius:8px;padding:10px 14px}.note ul{margin:6px 0 0}.note a{color:#b23c00;font-weight:700}
+.note.alarm{color:#c62828;margin:12px 0}#nmsg{white-space:pre-line}.note:empty{display:none}
 </style>
 </head>
 <body>
@@ -77,7 +78,7 @@ h2{font-size:1.45rem;font-weight:800}
 <textarea id="out" rows="6" readonly hidden></textarea>
 </section>
 <section id="backupSec"><h2 class="c1">資料備份</h2><div class="note"><b>⚠️ 使用提醒</b><ul><li>每次記完帳就<b>下載備份</b>；<b>結轉下期前一定要先備份</b>。</li><li>從 LINE 直接開網頁可能無法下載，請改用 <b>Chrome 或 Safari</b>。</li><li>備份檔含姓名和帳目，只傳給需要的人。</li><li>共用電腦或手機時，用完先備份，再清空全部。</li></ul></div><p>結束記帳前請下載備份；換裝置或資料遺失時可匯入。</p><button class="go" id="backup">下載備份檔</button><button id="restore">匯入備份檔</button><input type="file" id="file" accept=".json,application/json" hidden><p id="bmsg" role="alert"></p></section>
-<button id="next">結束本期，結餘轉下期</button><button id="demo">載入範例</button><button id="clear">清空全部</button>
+<p class="note alarm">⚠️ 抄下金額只能記住結餘，本期明細結轉後即刪除，強烈建議先下載備份！</p><p id="nmsg" class="note" role="alert"></p><button id="next">結束本期，結餘轉下期</button><button id="demo">載入範例</button><button id="clear">清空全部</button>
 </main>
 <script>
 const $=id=>document.getElementById(id), KEY='groupSplit';
@@ -333,31 +334,16 @@ $('type').onchange=e=>{S.type=e.target.value;render()};
 $('proj').onchange=e=>{S.title=e.target.value.trim();render()};
 $('carry').onchange=e=>{S.carry=Math.max(0,Math.floor(Number(e.target.value)||0));render()};
 $('next').onclick=e=>{
-  if(!sure(e.target))return;
-  delete e.target.dataset.ok;e.target.textContent='結束本期，結餘轉下期';
   const left=Math.max(0,isLump()?fundIn()-total(S.bills):(S.carry||0)-carryUsed());
+  if(!e.target.dataset.ok){
+    $('nmsg').textContent=`⚠️ 本期共結餘 $${left}，請記得先下載備份，或將結餘金額抄下留存。\n⚠️ 抄下金額只能記住結餘，本期明細結轉後即刪除，強烈建議先下載備份！\n確認後請按「再按一次確認」。`;
+    e.target.dataset.ok=1;e.target.textContent='再按一次確認';
+    setTimeout(()=>{delete e.target.dataset.ok;e.target.textContent='結束本期，結餘轉下期'},15000);
+    return;
+  }
+  delete e.target.dataset.ok;e.target.textContent='結束本期，結餘轉下期';
   S.carry=left;S.pre=0;S.bills=[];S.adv={};delete S.demo;reset();render();
-};
-$('backup').onclick=()=>{
-  const d=new Date(), day=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
-  a.download=`${(S.title||'分帳').replace(/[\\/:*?"<>|]/g,'')}-${day}.json`;
-  document.body.append(a);a.click();a.remove();
-  $('bmsg').textContent='已送出下載，請到「下載」資料夾確認檔案：'+a.download;
-};
-$('restore').onclick=e=>{
-  if(S.members.length&&!sure(e.target))return;
-  $('file').value='';$('file').click();
-};
-$('file').onchange=async()=>{
-  try{
-    const d=JSON.parse(await $('file').files[0].text());
-    const names=d.members.map(m=>m.name);
-    if(!d.bills.every(b=>Number.isInteger(b.amt)&&b.amt>0&&Array.isArray(b.who)&&b.who.length&&b.who.every(n=>names.includes(n))&&(isFund(b.payer)||names.includes(b.payer))))throw 0;
-    S=Object.assign(blank(),d);delete S.demo;reset();render();
-    $('bmsg').textContent='匯入完成。';
-  }catch(e){$('bmsg').textContent='匯入失敗：這不是本工具的備份檔，原資料未變動。'}
+  $('nmsg').textContent=`已結轉完成，上期結餘 $${left} 已填入「先收公款」的欄位。`;
 };
 $('copy').onclick=async()=>{
   const text=[`【${S.title||'分組活動分帳'}】`,$('total').textContent,...settle()].join('\n');
