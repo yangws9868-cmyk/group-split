@@ -41,7 +41,8 @@ h2{font-size:1.45rem;font-weight:800}
 <section>
 <h2 class="c2">先收公款</h2>
 <p>若無先收公款，則填 0 或空白。</p>
-<label>收款方式<select id="type"><option value="each">每人預繳</option><option value="lump">整筆入帳</option></select></label>
+<label>上期結餘（先前班費或活動剩下的款項，沒有則空白）<input id="carry" type="number" inputmode="numeric" min="0" step="1"></label>
+<label>收款方式（請點選）<select id="type"><option value="each">每人預繳</option><option value="lump">整筆入帳</option></select></label>
 <label>金額（每人預繳金額，或整筆公款總額）<input id="pre" type="number" inputmode="numeric" min="0" step="1"></label>
 <label>總收款人（公款模式時即總務）<select id="hub"></select></label>
 <p id="warnTop" class="alarm" role="alert"></p>
@@ -73,7 +74,7 @@ h2{font-size:1.45rem;font-weight:800}
 <button class="go" id="copy">複製到 LINE</button>
 <textarea id="out" rows="6" readonly hidden></textarea>
 </section>
-<button id="demo">載入範例</button><button id="clear">清空全部</button>
+<button id="next">結束本期，結餘轉下期</button><button id="demo">載入範例</button><button id="clear">清空全部</button>
 </main>
 <script>
 const $=id=>document.getElementById(id), KEY='groupSplit';
@@ -171,11 +172,14 @@ function tip(net){
   return `轉帳次數：目前 ${now} 筆\n直接互轉 ${direct} 筆／指定 ${best} 收款 ${viaHub} 筆\n💡 建議：`
     +(viaHub===direct?`指定 ${best} 為總收款人（筆數一樣少，其他人只需往來一次）`:`直接互轉（少 ${viaHub-direct} 筆）`);
 }
-const isLump=()=>S.type==='lump', fundIn=()=>isLump()?(S.pre||0):(S.pre||0)*S.members.length;
+const isLump=()=>S.type==='lump', fundIn=()=>(S.carry||0)+(isLump()?(S.pre||0):(S.pre||0)*S.members.length);
+const carryUsed=()=>isLump()?0:Math.min(S.carry||0,Math.max(0,total(S.bills)-(S.pre||0)*S.members.length));
 function settle(){
   const net={};S.members.forEach(m=>net[m.name]=0);
   let turn=0;
   const pre=S.pre||0;S.members.forEach(m=>net[m.name]=isLump()?0:pre);
+  const use=carryUsed(), n0=S.members.length, credit={};
+  S.members.forEach((m,i)=>{credit[m.name]=Math.floor(use/n0)+(i<use%n0?1:0);net[m.name]+=credit[m.name]});
   S.bills.forEach(b=>{
     const n=b.who.length, base=Math.floor(b.amt/n), r=b.amt%n;
     if(!isFund(b.payer))net[b.payer]+=b.amt;
@@ -185,17 +189,17 @@ function settle(){
     else{for(let i=0;i<r;i++)net[b.who[(turn+i)%n]]-=1;turn+=r}
   });
   $('detail').replaceChildren(...[...S.members.map(m=>{
-    const paid=(isLump()?0:pre)+S.bills.reduce((a,b)=>a+(b.payer===m.name?b.amt:0),0);
+    const paid=(isLump()?0:pre+credit[m.name])+S.bills.reduce((a,b)=>a+(b.payer===m.name?b.amt:0),0);
     return [tag(m.name),paid,paid-net[m.name],net[m.name]>0?'+'+net[m.name]:net[m.name]];
   }),['合計',...(()=>{const d=S.members.reduce((a,m)=>a+net[m.name],0),t=S.bills.reduce((a,b)=>a+b.amt,0);return isLump()?[d,0,d]:[t+d,t,d]})()]].map(row=>{
     const tr=document.createElement('tr');tr.append(...row.map(v=>el('td',v)));return tr;
   }));
   const fund=S.bills.reduce((a,b)=>a+(isFund(b.payer)?b.amt:0),0);
-  if(pre){
+  if(fundIn()){
     const left=fundIn()-fund;
     const all=total(S.bills), viaTeam=total(S.bills.filter(b=>b.payer.startsWith(PRE))), got=fundIn(), net2=got-all;
     const own=all-fund, repay=Math.min(own,Math.max(0,got-fund));
-    return [`公款收 $${got}`,`公款＋週轉金已支出 $${fund}（公款 $${fund-viaTeam}、週轉金 $${viaTeam}）`,
+    return [`公款收 $${got}${S.carry?`（含上期結餘 $${S.carry}）`:''}`,...(use?[`本期不足，動用上期結餘 $${use}`]:[]),`公款＋週轉金已支出 $${fund}（公款 $${fund-viaTeam}、週轉金 $${viaTeam}）`,
       `尚未花掉的公款 $${got-fund}（含各組手上現金）`,
       ...(own?[`個人代墊 $${own}，其中 $${repay} 可用剩餘公款歸還`]:[]),
       net2<0?`⚠️ 實際只缺 $${-net2}，${isLump()?'需另行補足':'需向大家補收'}（總支出 $${all}）`:`還清代墊後餘額 $${net2}`,
@@ -223,7 +227,7 @@ function settle(){
   }
   if(fund)return ['有公款支付的消費，請輸入每人預繳金額'];
   const list=Object.entries(net), owe=list.filter(x=>x[1]<0), get=list.filter(x=>x[1]>0), out=[];
-  $('tip').textContent=pre?'':tip(net);
+  $('tip').textContent=fundIn()?'':tip(net);
   if(S.members.some(m=>m.name===S.hub)){
     const h=S.hub;
     return [...owe.filter(x=>x[0]!==h).map(x=>`${x[0]} 給 ${h} $${-x[1]}`),
@@ -286,9 +290,9 @@ function render(){
   $('mode').value=S.mode;
   $('hub').replaceChildren(new Option('不指定（直接互轉）',''),...S.members.map(m=>new Option(m.name,m.name)));
   $('hub').value=S.members.some(m=>m.name===S.hub)?S.hub:'';
-  $('pre').value=S.pre||'';$('proj').value=S.title||'';$('type').value=S.type||'each';
+  $('pre').value=S.pre||'';$('carry').value=S.carry||'';$('proj').value=S.title||'';$('type').value=S.type||'each';
   advances();
-  $('allBox').hidden=$('advBox').hidden=!S.pre;
+  $('allBox').hidden=$('advBox').hidden=!fundIn();
   limit();
   warnings();
   const res=settle();
@@ -324,6 +328,13 @@ $('amt').oninput=limit;
 $('payer').onchange=()=>{blocked='';limit()};
 $('type').onchange=e=>{S.type=e.target.value;render()};
 $('proj').onchange=e=>{S.title=e.target.value.trim();render()};
+$('carry').onchange=e=>{S.carry=Math.max(0,Math.floor(Number(e.target.value)||0));render()};
+$('next').onclick=e=>{
+  if(!sure(e.target))return;
+  delete e.target.dataset.ok;e.target.textContent='結束本期，結餘轉下期';
+  const left=Math.max(0,isLump()?fundIn()-total(S.bills):(S.carry||0)-carryUsed());
+  S.carry=left;S.pre=0;S.bills=[];S.adv={};delete S.demo;reset();render();
+};
 $('copy').onclick=async()=>{
   const text=[`【${S.title||'分組活動分帳'}】`,$('total').textContent,...settle()].join('\n');
   try{await navigator.clipboard.writeText(text);$('copy').textContent='已複製'}
