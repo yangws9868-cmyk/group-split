@@ -28,6 +28,7 @@ h2{font-size:1.45rem;font-weight:800}
 button.done{background:var(--hi);color:var(--ink);font-weight:700}
 #backup:not(.done){background:#0f6b57}#restore{background:#1565c0}#csv:not(.done){background:#a84300}
 #backup:not(.done),#restore,#csv:not(.done){color:#fff;border:0;font-weight:700}
+#copyData{background:#6a1b9a;color:#fff;border:0;font-weight:700}[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -36,6 +37,7 @@ button.done{background:var(--hi);color:var(--ink);font-weight:700}
 <p>適用：班費收支、出遊或校外教學旅費、社團與營隊活動、分組專題材料費、聚餐分攤、辦公室公費、家庭日常收支等各項收支分帳。</p>
 <section><label><b>項目</b>（請填入系別(科別)、班級班費收支或本次活動(或項目)名稱）<input id="proj" placeholder="例如：宜蘭雙日遊"></label><small>其他例子：企管系二A班費收支、護理科四忠冷氣費收支、會資學會會費收支、校慶園遊會、社團迎新、畢業旅行、專題材料費、謝師宴聚餐、辦公室公費收支、家庭日常收支，暨其他各項活動之收支均適用。</small></section>
 <p class="note">⚠️ 資料只存在本裝置，記完帳請<a href="#backupSec">下載備份</a>。</p>
+<p id="lineWarn" class="note alarm" hidden>⚠️ 您正在 LINE 內開啟，無法下載檔案。還沒輸入資料者，請<a id="lineOpen">改用外部瀏覽器開啟</a>；已輸入資料者，請先到下方「資料備份」按「複製備份文字」。</p>
 <p id="total" style="white-space:pre-line"></p>
 <section>
 <h2 class="c1">成員</h2>
@@ -81,7 +83,7 @@ button.done{background:var(--hi);color:var(--ink);font-weight:700}
 <textarea id="out" rows="6" readonly hidden></textarea>
 </section>
 <section id="backupSec"><h2 class="c1">資料備份</h2><div class="note"><b>⚠️ 使用提醒</b><ul><li>每次記完帳就<b>下載備份</b>；<b>結轉下期前一定要先備份</b>。</li><li>從 LINE 直接開網頁可能無法下載，請改用 <b>Chrome 或 Safari</b>。</li><li>備份檔含姓名和帳目，只傳給需要的人。</li><li>共用電腦或手機時，用完先備份，再清空全部。</li></ul></div><p>結束記帳前請下載備份；換裝置或資料遺失時可匯入。</p><button class="go" id="backup">下載備份檔</button><button id="restore">匯入備份檔</button><input type="file" id="file" accept=".json,application/json" hidden><button id="csv">下載 Excel 明細</button><p class="note alarm">⚠️ 下載 CSV 格式可以用 Excel 開啟（不能匯入）。
-⚠️ 請務必一併下載 JSON 檔（按「下載備份檔」），日後才能再行匯入原有資料！</p><p id="bmsg" class="note" role="alert"></p></section>
+⚠️ 請務必一併下載 JSON 檔（按「下載備份檔」），日後才能再行匯入原有資料！</p><p><b>LINE 內無法下載時：用文字備份</b></p><button id="copyData">① 複製備份文字</button><textarea id="paste" rows="3" placeholder="② 換到 Chrome／Safari 後，在此貼上備份文字"></textarea><button id="pasteIn">③ 貼上文字匯入</button><p id="bmsg" class="note" role="alert"></p></section>
 <p class="note alarm">⚠️ 抄下金額只能記住結餘，本期明細結轉後即刪除，強烈建議先下載備份！</p><p id="nmsg" class="note" role="alert"></p><button id="next">結束本期，結餘轉下期</button><button id="demo">載入範例</button><button id="clear">清空全部</button>
 </main>
 <script>
@@ -373,15 +375,29 @@ $('restore').onclick=e=>{
   if(S.members.length&&!sure(e.target))return;
   $('file').value='';$('file').click();
 };
-$('file').onchange=async()=>{
+function load(text){
   try{
-    const d=JSON.parse(await $('file').files[0].text());
-    const names=d.members.map(m=>m.name);
+    const d=JSON.parse(text.trim()), names=d.members.map(m=>m.name);
     if(!d.bills.every(b=>Number.isInteger(b.amt)&&b.amt>0&&Array.isArray(b.who)&&b.who.length&&b.who.every(n=>names.includes(n))&&(isFund(b.payer)||names.includes(b.payer))))throw 0;
     S=Object.assign(blank(),d);delete S.demo;reset();render();
-    $('bmsg').textContent='匯入完成。';
-  }catch(e){$('bmsg').textContent='匯入失敗：這不是本工具的備份檔，原資料未變動。'}
+    $('bmsg').textContent='匯入完成。';return true;
+  }catch(e){$('bmsg').textContent='匯入失敗：備份內容不完整或不是本工具的備份，原資料未變動。';return false}
+}
+$('file').onchange=async()=>load(await $('file').files[0].text());
+$('copyData').onclick=async()=>{
+  const text=JSON.stringify(S);
+  try{await navigator.clipboard.writeText(text);$('bmsg').textContent='✅ 備份文字已複製。請貼到 LINE「Keep 筆記」或傳給自己保存，再到 Chrome／Safari 開啟本網頁，貼入下方框內匯入。'}
+  catch(e){$('paste').value=text;$('paste').select();$('bmsg').textContent='無法自動複製，請長按下方框內文字，全選後複製。'}
 };
+$('pasteIn').onclick=e=>{
+  if(!$('paste').value.trim())return $('bmsg').textContent='請先把備份文字貼到框內。';
+  if(S.members.length&&!sure(e.target))return;
+  if(load($('paste').value))$('paste').value='';
+};
+if(typeof navigator!=='undefined'&&/ Line\//i.test(navigator.userAgent)){
+  $('lineWarn').hidden=false;
+  const u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');$('lineOpen').href=u;
+}
 $('copy').onclick=async()=>{
   const text=[`【${S.title||'分組活動分帳'}】`,$('total').textContent,...settle()].join('\n');
   try{await navigator.clipboard.writeText(text);$('copy').textContent='已複製'}
