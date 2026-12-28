@@ -26,6 +26,8 @@ h2{font-size:1.45rem;font-weight:800}
 .note{background:#fff3c4;color:#4a2f00;border-left:6px solid #e65100;border-radius:8px;padding:10px 14px}.note ul{margin:6px 0 0}.note a{color:#b23c00;font-weight:700}
 .note.alarm{color:#c62828;margin:12px 0}#nmsg{white-space:pre-line}.note:empty{display:none}
 button.done{background:var(--hi);color:var(--ink);font-weight:700}
+#backup:not(.done){background:#0f6b57}#restore{background:#1565c0}#csv:not(.done){background:#a84300}
+#backup:not(.done),#restore,#csv:not(.done){color:#fff;border:0;font-weight:700}
 </style>
 </head>
 <body>
@@ -160,7 +162,7 @@ function overview(){
     const tr=document.createElement('tr');tr.append(el('td',k),el('td','$'+v));return tr;
   }));
 }
-const tag=n=>n===S.hub?n+'（總務）':n;
+const tag=n=>n===S.hub&&!n.includes('總務')?n+'（總務）':n;
 const lent0=()=>groupNames().reduce((t,g)=>t+(((S.adv||{})[g]||{}).amt||0),0);
 function tip(net){
   const list=Object.entries(net).filter(x=>x[1]);
@@ -211,7 +213,7 @@ function settle(){
       net2<0?`⚠️ 實際只缺 $${-net2}，${isLump()?'需另行補足':'需向大家補收'}（總支出 $${all}）`:`還清代墊後餘額 $${net2}`,
 ...(left<0?['公款不足，請先向大家補收或由總務代墊']:[]),
       ...(()=>{
-        const isM=n=>S.members.some(x=>x.name===n), boss=isM(S.hub)?'總務'+S.hub:'總務', held={}, lines=[];
+        const isM=n=>S.members.some(x=>x.name===n), boss=isM(S.hub)?(S.hub.includes('總務')?S.hub:'總務'+S.hub):'總務', held={}, lines=[];
         let loose=0;
         groupNames().forEach(g=>{const a=(S.adv||{})[g]||{}, left=(a.amt||0)-total(S.bills.filter(b=>b.payer===PRE+g));
           if(isM(a.rep))held[a.rep]=(held[a.rep]||0)+left;
@@ -298,6 +300,7 @@ function render(){
   $('hub').value=S.members.some(m=>m.name===S.hub)?S.hub:'';
   $('pre').value=S.pre||'';$('carry').value=S.carry||'';$('proj').value=S.title||'';$('type').value=S.type||'each';
   advances();
+  $('nmsg').textContent='';delete $('next').dataset.ok;$('next').textContent='結束本期，結餘轉下期';
   $('allBox').hidden=$('advBox').hidden=!fundIn();
   limit();
   warnings();
@@ -340,7 +343,7 @@ $('next').onclick=e=>{
   if(!e.target.dataset.ok){
     $('nmsg').textContent=`⚠️ 本期共結餘 $${left}，請記得先下載備份，或將結餘金額抄下留存。\n⚠️ 抄下金額只能記住結餘，本期明細結轉後即刪除，強烈建議先下載備份！\n確認後請按「再按一次確認」。`;
     e.target.dataset.ok=1;e.target.textContent='再按一次確認';
-    setTimeout(()=>{delete e.target.dataset.ok;e.target.textContent='結束本期，結餘轉下期'},15000);
+    setTimeout(()=>{if(e.target.dataset.ok){delete e.target.dataset.ok;e.target.textContent='結束本期，結餘轉下期';$('nmsg').textContent=''}},15000);
     return;
   }
   delete e.target.dataset.ok;e.target.textContent='結束本期，結餘轉下期';
