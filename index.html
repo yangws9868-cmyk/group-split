@@ -46,7 +46,7 @@ h2{font-size:1.45rem;font-weight:800}
 <label>金額（每人預繳金額，或整筆公款總額）<input id="pre" type="number" inputmode="numeric" min="0" step="1"></label>
 <label>總收款人（公款模式時即總務）<select id="hub"></select></label>
 <p id="warnTop" class="alarm" role="alert"></p>
-<div id="allBox"><h2>全班公款總覽</h2><table><tbody id="all"></tbody></table></div>
+<div id="allBox"><h2>全體公款總覽</h2><table><tbody id="all"></tbody></table></div>
 </section>
 <section id="advBox">
 <h2 class="c3">各組週轉金</h2>
@@ -149,7 +149,7 @@ function overview(){
   const direct=total(S.bills.filter(b=>b.payer==='公款')), team=total(S.bills.filter(b=>b.payer.startsWith(PRE)));
   const own=total(S.bills.filter(b=>!isFund(b.payer)));
   const lent=groupNames().reduce((t,g)=>t+amt(g),0), hand=got-direct-lent;
-  $('all').replaceChildren(...[['公款總額',got],['已撥各組週轉金',lent],['各組週轉金已支出',team],['全班公款已支出',direct],
+  $('all').replaceChildren(...[['公款總額',got],['已撥各組週轉金',lent],['各組週轉金已支出',team],['全體公款已支出',direct],
     ['公款尚未花掉（含各組手上）',got-team-direct],['總務手上可用',hand],['個人代墊（結算時退還）',own],[got-direct-team-own<0?'扣除代墊後：透支':'扣除代墊後：實際餘額',Math.abs(got-direct-team-own)]].map(([k,v])=>{
     const tr=document.createElement('tr');tr.append(el('td',k),el('td','$'+v));return tr;
   }));
@@ -276,11 +276,11 @@ function render(){
   };
   const teamOf=b=>{
     if(b.payer.startsWith(PRE))return b.payer.slice(PRE.length);
-    if(b.payer==='公款')return '全班';
+    if(b.payer==='公款')return '全體';
     const t=[...new Set(b.who.map(n=>(S.members.find(m=>m.name===n)||{}).group||''))];
-    return t.length===1&&t[0]?t[0]:'全班';
+    return t.length===1&&t[0]?t[0]:'全體';
   };
-  $('list').replaceChildren(...[...groupNames(),'全班'].flatMap(g=>{
+  $('list').replaceChildren(...[...groupNames(),'全體'].flatMap(g=>{
     const bills=S.bills.filter(b=>teamOf(b)===g).sort((x,y)=>x.item.localeCompare(y.item,'zh-Hant',{numeric:true}));
     if(!bills.length)return [];
     const ul=document.createElement('ul');ul.append(...bills.map(row));
