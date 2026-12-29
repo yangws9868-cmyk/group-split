@@ -1,1 +1,88 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>權限分帳系統</title>
+<style>
+body{margin:auto;max-width:560px;padding:14px;font:16px/1.6 system-ui,sans-serif;color-scheme:light dark}
+h1{background:#4527a0;color:#fff;text-align:center;border-radius:10px;padding:12px}
+section,li{border:1px solid #8886;border-radius:10px;padding:12px;margin:0 0 12px}ul{list-style:none;padding:0}
+input,select,button{font:inherit;padding:8px;margin:0 4px 8px 0;border-radius:8px;border:1px solid #888}
+input:not([type=checkbox]),select{width:100%;box-sizing:border-box}
+button{background:#4527a0;color:#fff;border:0}label.who{display:inline-block;margin-right:12px}
+#msg{position:sticky;top:0;background:#fff3c4;color:#4a2f00;padding:8px;font-weight:700}#msg:empty{display:none}[hidden]{display:none!important}
+</style></head><body>
+<h1>權限分帳系統</h1><p id="msg" role="alert"></p>
+<section id="login"><input id="name" placeholder="姓名（管理者請輸入：管理者）"><input id="code" type="password" placeholder="個人代碼"><button id="in">登入</button></section>
+<main id="app" hidden>
+<p><b id="hello"></b> <button id="reload">重新整理</button><button id="out">登出</button></p>
+<section><h2 id="title">新增代墊款</h2>
+<input id="date" type="date"><input id="item" placeholder="項目"><input id="amt" type="number" min="1" step="1" placeholder="金額（元）"><input id="receipt" placeholder="發票或收據號碼">
+<label id="payerBox">付款人<select id="payer"></select></label>
+<p>分攤人 <button id="all">全選</button></p><div id="who"></div>
+<button id="save">送出</button><button id="cancel" hidden>取消修改</button></section>
+<h2>款項</h2><ul id="list"></ul>
+<section id="adminBox" hidden><h2>成員管理</h2>
+<input id="member" placeholder="姓名"><input id="group" placeholder="組別（可空白）">
+<button id="issue">新增／重發代碼</button><button id="off">停用</button><p id="people"></p>
+<h2>匯出</h2><p>只匯出「已核准」款項，可匯入原分帳工具。</p><button id="export">下載備份檔</button></section>
+</main>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbx7DFJFxwq0Svgu6WHfvMgRANrFfoAO_9MoD4UvTk8Bd6iQ474-l29hfTs6iys0rchM/exec';
+const $ = id => document.getElementById(id);
+let me = null, data = null, editing = null, busy = false;
+const el = (tag, text, fn) => { const e = document.createElement(tag); e.textContent = text; if (fn) e.onclick = fn; return e; };
 
+async function call(extra) {
+  if (busy) return; busy = true; $('msg').textContent = '處理中…';
+  try {
+    const r = await (await fetch(API, { method: 'POST', body: JSON.stringify({ ...me, ...extra }) })).json();
+    if (r.error) throw new Error(r.error);
+    data = r; $('msg').textContent = ''; render(); return r;
+  } catch (e) { $('msg').textContent = '失敗：' + (e.message === 'Failed to fetch' ? '連不上後台，請檢查網址與網路' : e.message); }
+  finally { busy = false; }
+}
+const checked = () => [...$('who').querySelectorAll('input:checked')].map(x => x.value);
+function reset() { editing = null; $('item').value = $('amt').value = $('receipt').value = ''; $('who').querySelectorAll('input').forEach(x => x.checked = false); $('title').textContent = '新增代墊款'; $('cancel').hidden = true; }
+
+function render() {
+  $('login').hidden = true; $('app').hidden = false;
+  $('hello').textContent = me.name + (data.admin ? '（管理者權限）' : '');
+  $('payerBox').hidden = $('adminBox').hidden = !data.admin;
+  const on = data.members.filter(m => m.on), keep = checked(), payer = $('payer').value;
+  $('payer').replaceChildren(...on.map(m => new Option(m.name, m.name)));
+  $('payer').value = on.some(m => m.name === payer) ? payer : me.name;
+  $('who').replaceChildren(...on.map(m => { const l = el('label', ''), c = document.createElement('input'); l.className = 'who'; c.type = 'checkbox'; c.value = m.name; c.checked = keep.includes(m.name); l.append(c, m.name); return l; }));
+  $('list').replaceChildren(...data.bills.map(b => {
+    const li = el('li', `${b.date} ${b.item} $${b.amt}｜${b.payer} 付｜${b.who.join('、')} 分｜憑證：${b.receipt || '無'}｜${b.status}${b.note ? '（' + b.note + '）' : ''} `);
+    if (data.admin || (b.payer === me.name && b.status !== '已核准')) li.append(
+      el('button', '修改', () => { editing = b.id; ['date', 'item', 'amt', 'receipt', 'payer'].forEach(k => $(k).value = b[k]); $('who').querySelectorAll('input').forEach(x => x.checked = b.who.includes(x.value)); $('title').textContent = '修改款項'; $('cancel').hidden = false; $('title').scrollIntoView(); }),
+      el('button', '刪除', () => { if (confirm('確定刪除？')) call({ action: 'delete', id: b.id }); }));
+    if (data.admin) li.append(el('button', '核准', () => call({ action: 'review', id: b.id, ok: true })),
+      el('button', '退回', () => { const note = prompt('退回原因'); if (note !== null) call({ action: 'review', id: b.id, ok: false, note }); }));
+    return li;
+  }));
+  $('people').textContent = '目前成員：' + on.map(m => m.name).join('、');
+}
+$('in').onclick = () => { me = { name: $('name').value.trim(), code: $('code').value.trim() }; call({ action: 'list' }); };
+$('out').onclick = () => location.reload();
+$('reload').onclick = () => call({ action: 'list' });
+$('all').onclick = () => $('who').querySelectorAll('input').forEach(x => x.checked = true);
+$('cancel').onclick = reset;
+$('save').onclick = async () => {
+  const bill = { date: $('date').value, item: $('item').value, amt: Number($('amt').value), receipt: $('receipt').value, payer: $('payer').value, who: checked() };
+  if (await call({ action: 'save', id: editing, bill })) { reset(); $('msg').textContent = '已送出，狀態為待審核。'; }
+};
+async function member(op) {
+  const r = await call({ action: 'member', op, member: $('member').value, group: $('group').value });
+  if (r && r.code) $('msg').textContent = `${r.member} 的新代碼：${r.code}（只顯示這一次，請私下交給本人）`;
+}
+$('issue').onclick = () => member('issue');
+$('off').onclick = () => member('off');
+$('export').onclick = () => {
+  const bills = data.bills.filter(b => b.status === '已核准').map(b => ({ item: `${b.date} ${b.item}`.trim(), amt: b.amt, payer: b.payer, who: b.who }));
+  const used = new Set(bills.flatMap(b => [b.payer, ...b.who]));
+  const members = data.members.filter(m => used.has(m.name) || (m.on && m.name !== '管理者')).map(m => ({ name: m.name, group: m.group }));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ members, bills, mode: 'rotate' })], { type: 'application/json' }));
+  a.download = '權限分帳匯出.json'; a.click();
+};
+$('date').valueAsDate = new Date();
+</script></body></html>
